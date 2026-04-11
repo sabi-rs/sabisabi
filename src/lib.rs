@@ -38,6 +38,7 @@ use repository::market_intel::MarketIntelRepository;
 use sqlx::postgres::PgPoolOptions;
 use tower_http::cors::CorsLayer;
 use tower_http::trace::TraceLayer;
+use reqwest::Client;
 
 pub use execution::{
     AdhocExecutionRequest, ExecutionPlanEnvelope, ExecutionReviewRequest, ExecutionReviewResponse,
@@ -67,6 +68,7 @@ pub struct AppState {
     matchbook_monitor_service: matchbook::MatchbookMonitorService,
     owls_dashboard_store: owls::DashboardStore,
     operator_snapshot_service: operator_snapshot::OperatorSnapshotService,
+    http_client: Client,
 }
 
 #[derive(Clone, Debug)]
@@ -410,6 +412,12 @@ impl AppState {
         let execution_service = settings.execution_service()?;
         control_repository.ensure_default_status().await?;
 
+        let http_client = Client::builder()
+            .connect_timeout(Duration::from_secs(5))
+            .timeout(Duration::from_secs(20))
+            .build()
+            .expect("failed to build HTTP client");
+
         Ok(Self {
             settings,
             audit_repository,
@@ -420,6 +428,7 @@ impl AppState {
             matchbook_monitor_service,
             owls_dashboard_store: owls::DashboardStore::default(),
             operator_snapshot_service,
+            http_client,
         })
     }
 
@@ -447,6 +456,12 @@ impl AppState {
         dashboard: MarketIntelDashboard,
         settings: Settings,
     ) -> Self {
+        let http_client = Client::builder()
+            .connect_timeout(Duration::from_secs(5))
+            .timeout(Duration::from_secs(20))
+            .build()
+            .expect("failed to build HTTP client for test");
+
         Self {
             settings,
             audit_repository: AuditRepository::for_test(),
@@ -465,6 +480,7 @@ impl AppState {
                 operator_snapshot::OperatorSnapshotService::for_test_with_config_path(
                     PathBuf::from("/tmp/recorder.json"),
                 ),
+            http_client,
         }
     }
 

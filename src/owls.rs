@@ -526,20 +526,7 @@ async fn proxy_request(
         .into_response();
     };
 
-    let client = match Client::builder()
-        .connect_timeout(Duration::from_secs(5))
-        .timeout(Duration::from_secs(20))
-        .build()
-    {
-        Ok(client) => client,
-        Err(error) => {
-            return proxy_error_response(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("failed to build Owls proxy client: {error}"),
-            )
-            .into_response();
-        }
-    };
+    let client = &state.http_client;
 
     let upstream_url = format!(
         "{}{}",
