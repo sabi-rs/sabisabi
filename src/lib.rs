@@ -35,10 +35,10 @@ use repository::audit::{AuditContext, AuditRepository};
 use repository::control::ControlRepository;
 use repository::live_events::LiveEventRepository;
 use repository::market_intel::MarketIntelRepository;
+use reqwest::Client;
 use sqlx::postgres::PgPoolOptions;
 use tower_http::cors::CorsLayer;
 use tower_http::trace::TraceLayer;
-use reqwest::Client;
 
 pub use execution::{
     AdhocExecutionRequest, ExecutionPlanEnvelope, ExecutionReviewRequest, ExecutionReviewResponse,
@@ -334,14 +334,23 @@ fn parse_env_value_from_line(line: &str, keys: &[&str]) -> Option<String> {
         return None;
     }
 
-    let parsed = value
-        .trim()
-        .trim_end_matches(';')
-        .trim()
-        .trim_matches('"')
-        .trim_matches('\'')
-        .to_string();
-    (!parsed.is_empty()).then_some(parsed)
+    let parsed = value.trim().trim_end_matches(';').trim();
+    let parsed = if parsed.len() >= 2
+        && parsed.starts_with('"')
+        && parsed.ends_with('"')
+        && parsed.chars().count() >= 2
+    {
+        &parsed[1..parsed.len() - 1]
+    } else if parsed.len() >= 2
+        && parsed.starts_with('\'')
+        && parsed.ends_with('\'')
+        && parsed.chars().count() >= 2
+    {
+        &parsed[1..parsed.len() - 1]
+    } else {
+        parsed
+    };
+    (!parsed.is_empty()).then_some(parsed.to_string())
 }
 
 fn dotenv_candidates() -> Vec<PathBuf> {
@@ -563,6 +572,29 @@ impl AppState {
             &live_events,
         )
         .map_err(ApiError::from)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_env_value_from_line;
+
+    #[test]
+    fn dotenv_parser_preserves_unmatched_leading_quote() {
+        let parsed = parse_env_value_from_line(
+            r#"AIPROFIT_PASSWORD="ki!]9B.K49T5dZ"#,
+            &["AIPROFIT_PASSWORD"],
+        );
+
+        assert_eq!(parsed.as_deref(), Some(r#""ki!]9B.K49T5dZ"#));
+    }
+
+    #[test]
+    fn dotenv_parser_still_unwraps_balanced_quotes() {
+        let parsed =
+            parse_env_value_from_line(r#"MATCHBOOK_USERNAME="roygbiv""#, &["MATCHBOOK_USERNAME"]);
+
+        assert_eq!(parsed.as_deref(), Some("roygbiv"));
     }
 }
 

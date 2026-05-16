@@ -56,7 +56,12 @@ enum DashboardSection {
 
 impl DashboardSection {
     fn from_query(value: Option<&str>) -> Self {
-        match value.unwrap_or("markets").trim().to_ascii_lowercase().as_str() {
+        match value
+            .unwrap_or("markets")
+            .trim()
+            .to_ascii_lowercase()
+            .as_str()
+        {
             "live" => Self::Live,
             "props" => Self::Props,
             _ => Self::Markets,
@@ -206,15 +211,13 @@ impl DashboardEndpointSpec {
     }
 }
 
-const MARKETS_ENDPOINT_SPECS: [DashboardEndpointSpec; 1] = [
-    DashboardEndpointSpec::odds(
-        "odds",
-        "Odds",
-        "/api/v1/{sport}/odds",
-        "books, alternates, league",
-        true,
-    ),
-];
+const MARKETS_ENDPOINT_SPECS: [DashboardEndpointSpec; 1] = [DashboardEndpointSpec::odds(
+    "odds",
+    "Odds",
+    "/api/v1/{sport}/odds",
+    "books, alternates, league",
+    true,
+)];
 
 const LIVE_ENDPOINT_SPECS: [DashboardEndpointSpec; 2] = [
     DashboardEndpointSpec::realtime(),
@@ -412,7 +415,11 @@ fn schedule_dashboard_refresh(
     section: DashboardSection,
 ) {
     tokio::spawn(async move {
-        if !state.owls_dashboard_store.start_refresh(&sport, section).await {
+        if !state
+            .owls_dashboard_store
+            .start_refresh(&sport, section)
+            .await
+        {
             return;
         }
 
@@ -602,7 +609,11 @@ async fn build_dashboard_response(
         .connect_timeout(Duration::from_secs(5))
         .timeout(Duration::from_secs(20))
         .build()?;
-    let base_url = state.settings.owls_base_url().trim_end_matches('/').to_string();
+    let base_url = state
+        .settings
+        .owls_base_url()
+        .trim_end_matches('/')
+        .to_string();
     let mut seeds = DashboardSeeds::default();
     let mut endpoints = Vec::new();
 
@@ -621,9 +632,14 @@ async fn build_dashboard_response(
     let groups = build_group_summaries(&endpoints);
     let refreshed_at = endpoints
         .iter()
-        .find_map(|endpoint| (!endpoint.updated_at.is_empty()).then_some(endpoint.updated_at.clone()))
+        .find_map(|endpoint| {
+            (!endpoint.updated_at.is_empty()).then_some(endpoint.updated_at.clone())
+        })
         .unwrap_or_default();
-    let error_count = endpoints.iter().filter(|endpoint| endpoint.status == "error").count();
+    let error_count = endpoints
+        .iter()
+        .filter(|endpoint| endpoint.status == "error")
+        .count();
     let status_line = if error_count == 0 {
         format!(
             "Owls backend {} dashboard ready: {} endpoint{} scoped to {}.",
@@ -668,9 +684,15 @@ async fn fetch_section_endpoint_summary(
             if spec.include_alternates {
                 query.push(("alternates", "true"));
             }
-            fetch_upstream_json(client, base_url, api_key, &spec.path.replace("{sport}", sport), &query)
-                .await
-                .map(|value| parse_book_market_summary_response(spec, sport, &value))
+            fetch_upstream_json(
+                client,
+                base_url,
+                api_key,
+                &spec.path.replace("{sport}", sport),
+                &query,
+            )
+            .await
+            .map(|value| parse_book_market_summary_response(spec, sport, &value))
         }
         "props" => fetch_upstream_json(
             client,
@@ -717,7 +739,11 @@ async fn fetch_section_endpoint_summary(
                 )
                 .await
                 .map(|value| parse_props_history_summary_response(spec, sport, &value)),
-                _ => Ok(waiting_summary(spec, sport, "Awaiting a sampled props game, player, and category.")),
+                _ => Ok(waiting_summary(
+                    spec,
+                    sport,
+                    "Awaiting a sampled props game, player, and category.",
+                )),
             }
         }
         "scores_sport" => fetch_upstream_json(
@@ -738,7 +764,11 @@ async fn fetch_section_endpoint_summary(
         )
         .await
         .map(|value| parse_realtime_summary_response(spec, sport, &value)),
-        _ => Ok(waiting_summary(spec, sport, "unsupported dashboard endpoint")),
+        _ => Ok(waiting_summary(
+            spec,
+            sport,
+            "unsupported dashboard endpoint",
+        )),
     };
 
     match result {
@@ -763,19 +793,31 @@ async fn fetch_upstream_json(
     let status = response.status();
     let body = response.text().await?;
     if !status.is_success() {
-        return Err(anyhow!("HTTP {}: {}", status.as_u16(), truncate(&body, 120)));
+        return Err(anyhow!(
+            "HTTP {}: {}",
+            status.as_u16(),
+            truncate(&body, 120)
+        ));
     }
     Ok(serde_json::from_str(&body)?)
 }
 
-fn error_summary(spec: &DashboardEndpointSpec, sport: &str, detail: &str) -> EndpointSummaryResponse {
+fn error_summary(
+    spec: &DashboardEndpointSpec,
+    sport: &str,
+    detail: &str,
+) -> EndpointSummaryResponse {
     let mut summary = summary_from_spec(spec, sport);
     summary.status = String::from("error");
     summary.detail = detail.to_string();
     summary
 }
 
-fn waiting_summary(spec: &DashboardEndpointSpec, sport: &str, detail: &str) -> EndpointSummaryResponse {
+fn waiting_summary(
+    spec: &DashboardEndpointSpec,
+    sport: &str,
+    detail: &str,
+) -> EndpointSummaryResponse {
     let mut summary = summary_from_spec(spec, sport);
     summary.status = String::from("waiting");
     summary.detail = detail.to_string();
@@ -852,7 +894,9 @@ fn parse_book_market_summary_response(
     summary.available_books = string_array_at(value, "/meta/availableBooks");
     summary.books_returned = string_array_at(value, "/meta/booksReturned");
     summary.freshness_age_seconds = unsigned_number_at(value, "/meta/freshness/ageSeconds");
-    summary.freshness_stale = value.pointer("/meta/freshness/stale").and_then(serde_json::Value::as_bool);
+    summary.freshness_stale = value
+        .pointer("/meta/freshness/stale")
+        .and_then(serde_json::Value::as_bool);
     summary.freshness_threshold_seconds = unsigned_number_at(value, "/meta/freshness/threshold");
     summary.quote_count = selections.quote_count;
     summary.market_selections = selections.finish();
@@ -866,7 +910,11 @@ fn parse_book_market_summary_response(
             .freshness_age_seconds
             .map(|value| value.to_string())
             .unwrap_or_else(|| String::from("-")),
-        if summary.freshness_stale.unwrap_or(false) { " stale" } else { "" }
+        if summary.freshness_stale.unwrap_or(false) {
+            " stale"
+        } else {
+            ""
+        }
     );
     summary.preview = preview;
     summary
@@ -880,11 +928,16 @@ fn parse_props_summary_response(
     let meta = value.get("meta").unwrap_or(&serde_json::Value::Null);
     let mut summary = summary_from_spec(spec, sport);
     summary.status = String::from("ready");
-    summary.count = meta.get("propsReturned").and_then(serde_json::Value::as_u64).unwrap_or_default() as usize;
+    summary.count = meta
+        .get("propsReturned")
+        .and_then(serde_json::Value::as_u64)
+        .unwrap_or_default() as usize;
     summary.updated_at = stringify(meta.get("timestamp"));
     summary.detail = format!(
         "games {}",
-        meta.get("gamesReturned").and_then(serde_json::Value::as_u64).unwrap_or_default()
+        meta.get("gamesReturned")
+            .and_then(serde_json::Value::as_u64)
+            .unwrap_or_default()
     );
     summary.preview = collect_book_event_preview(value, 4);
     summary
@@ -948,8 +1001,14 @@ fn parse_props_history_summary_response(
         .take(4)
         .map(|row| PreviewRowResponse {
             label: dashboard_first_non_empty(row, &["player", "playerName", "name", "category"]),
-            detail: dashboard_first_non_empty(row, &["category", "book", "timestamp", "recordedAt"]),
-            metric: dashboard_first_non_empty(row, &["odds", "price", "line", "overPrice", "underPrice"]),
+            detail: dashboard_first_non_empty(
+                row,
+                &["category", "book", "timestamp", "recordedAt"],
+            ),
+            metric: dashboard_first_non_empty(
+                row,
+                &["odds", "price", "line", "overPrice", "underPrice"],
+            ),
         })
         .collect::<Vec<_>>();
     let mut summary = summary_from_spec(spec, sport);
@@ -958,7 +1017,8 @@ fn parse_props_history_summary_response(
         .map(|count| count as usize)
         .unwrap_or(rows.len());
     summary.updated_at = first_pointer_string(value, &["/meta/timestamp", "/data/timestamp"]);
-    summary.detail = first_pointer_string(value, &["/meta/game_id", "/data/gameId"]).if_empty("line history");
+    summary.detail =
+        first_pointer_string(value, &["/meta/game_id", "/data/gameId"]).if_empty("line history");
     summary.preview = preview;
     summary
 }
@@ -1014,9 +1074,9 @@ fn parse_realtime_summary_response(
     ingest_market_quotes(
         &mut selections,
         events
-        .iter()
-        .take(MAX_REALTIME_EVENTS)
-        .flat_map(|event| extract_market_quotes(event, Some("pinnacle"))),
+            .iter()
+            .take(MAX_REALTIME_EVENTS)
+            .flat_map(|event| extract_market_quotes(event, Some("pinnacle"))),
     );
     let mut summary = summary_from_spec(spec, sport);
     summary.status = String::from("ready");
@@ -1024,7 +1084,9 @@ fn parse_realtime_summary_response(
     summary.updated_at = first_pointer_string(value, &["/meta/timestamp"]);
     summary.books_returned = vec![String::from("pinnacle")];
     summary.freshness_age_seconds = unsigned_number_at(value, "/meta/freshness/ageSeconds");
-    summary.freshness_stale = value.pointer("/meta/freshness/stale").and_then(serde_json::Value::as_bool);
+    summary.freshness_stale = value
+        .pointer("/meta/freshness/stale")
+        .and_then(serde_json::Value::as_bool);
     summary.freshness_threshold_seconds = unsigned_number_at(value, "/meta/freshness/threshold");
     let transport = first_pointer_string(value, &["/meta/transport"]).if_empty("rest");
     summary.detail = format!(
@@ -1036,7 +1098,11 @@ fn parse_realtime_summary_response(
             .freshness_age_seconds
             .map(|value| value.to_string())
             .unwrap_or_else(|| String::from("-")),
-        if summary.freshness_stale.unwrap_or(false) { " stale" } else { "" }
+        if summary.freshness_stale.unwrap_or(false) {
+            " stale"
+        } else {
+            ""
+        }
     );
     summary.quote_count = selections.quote_count;
     summary.market_selections = selections.finish();
@@ -1051,7 +1117,10 @@ async fn ensure_props_seed(
     sport: &str,
     seeds: &mut DashboardSeeds,
 ) {
-    if seeds.props_game_id.is_some() && seeds.props_player.is_some() && seeds.props_category.is_some() {
+    if seeds.props_game_id.is_some()
+        && seeds.props_player.is_some()
+        && seeds.props_category.is_some()
+    {
         return;
     }
     if let Ok(value) = fetch_upstream_json(
@@ -1083,7 +1152,12 @@ async fn fetch_dashboard_team_normalizations(
     }
     let mut rows = Vec::new();
     for chunk in team_names.chunks(25) {
-        let joined = chunk.iter().map(|item| item.trim()).filter(|item| !item.is_empty()).collect::<Vec<_>>().join(",");
+        let joined = chunk
+            .iter()
+            .map(|item| item.trim())
+            .filter(|item| !item.is_empty())
+            .collect::<Vec<_>>()
+            .join(",");
         if joined.is_empty() {
             continue;
         }
@@ -1130,14 +1204,16 @@ fn collect_team_names(endpoints: &[EndpointSummaryResponse]) -> Vec<String> {
 fn build_group_summaries(endpoints: &[EndpointSummaryResponse]) -> Vec<GroupSummaryResponse> {
     let mut groups = BTreeMap::<String, GroupSummaryResponse>::new();
     for endpoint in endpoints {
-        let entry = groups.entry(endpoint.group.clone()).or_insert_with(|| GroupSummaryResponse {
-            group: endpoint.group.clone(),
-            label: endpoint.group.replace('_', " "),
-            ready: 0,
-            total: 0,
-            error: 0,
-            waiting: 0,
-        });
+        let entry = groups
+            .entry(endpoint.group.clone())
+            .or_insert_with(|| GroupSummaryResponse {
+                group: endpoint.group.clone(),
+                label: endpoint.group.replace('_', " "),
+                ready: 0,
+                total: 0,
+                error: 0,
+                waiting: 0,
+            });
         entry.total += 1;
         match endpoint.status.as_str() {
             "ready" => entry.ready += 1,
@@ -1169,7 +1245,13 @@ fn normalize_key(value: &str) -> String {
         .replace("vs.", "v")
         .replace("vs", "v")
         .chars()
-        .map(|character| if character.is_ascii_alphanumeric() { character } else { ' ' })
+        .map(|character| {
+            if character.is_ascii_alphanumeric() {
+                character
+            } else {
+                ' '
+            }
+        })
         .collect::<String>()
         .split_whitespace()
         .collect::<Vec<_>>()
@@ -1257,7 +1339,11 @@ fn string_array_at(value: &serde_json::Value, path: &str) -> Vec<String> {
 
 fn extract_array(value: &serde_json::Value, paths: &[&str]) -> Vec<serde_json::Value> {
     for path in paths {
-        let current = if path.is_empty() { Some(value) } else { value.pointer(path) };
+        let current = if path.is_empty() {
+            Some(value)
+        } else {
+            value.pointer(path)
+        };
         if let Some(items) = current.and_then(serde_json::Value::as_array) {
             return items.clone();
         }
@@ -1266,7 +1352,8 @@ fn extract_array(value: &serde_json::Value, paths: &[&str]) -> Vec<serde_json::V
 }
 
 fn books_len(value: &serde_json::Value) -> usize {
-    value.get("data")
+    value
+        .get("data")
         .and_then(serde_json::Value::as_object)
         .map(|item| item.len())
         .unwrap_or(0)
@@ -1274,14 +1361,21 @@ fn books_len(value: &serde_json::Value) -> usize {
 
 fn books_returned_len(value: &serde_json::Value) -> usize {
     let returned = string_array_at(value, "/meta/booksReturned");
-    if returned.is_empty() { books_len(value) } else { returned.len() }
+    if returned.is_empty() {
+        books_len(value)
+    } else {
+        returned.len()
+    }
 }
 
 fn first_props_seed(value: &serde_json::Value) -> (Option<String>, Option<String>, Option<String>) {
     let Some(game) = value.pointer("/data/0") else {
         return (None, None, None);
     };
-    let game_id = game.get("gameId").and_then(serde_json::Value::as_str).map(str::to_string);
+    let game_id = game
+        .get("gameId")
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_string);
     let first_prop = game.pointer("/books/0/props/0");
     let player = first_prop
         .and_then(|item| item.get("playerName"))
@@ -1312,7 +1406,8 @@ fn first_market_price(event: &serde_json::Value) -> String {
     else {
         return String::from("-");
     };
-    let selection = dashboard_first_non_empty(outcome, &["name", "label", "selection"]).if_empty("-");
+    let selection =
+        dashboard_first_non_empty(outcome, &["name", "label", "selection"]).if_empty("-");
     let point = numeric_value(outcome.get("point"));
     let decimal_price = numeric_value(outcome.get("price")).and_then(normalize_odds_price);
     match (point, decimal_price) {
@@ -1341,11 +1436,16 @@ fn extract_market_quotes(
         });
     let mut quotes = Vec::new();
     for bookmaker in bookmakers {
-        let book = dashboard_first_non_empty(&bookmaker, &["key", "title"]).if_empty(book_hint.unwrap_or("unknown"));
-        let event_link = dashboard_first_non_empty(&bookmaker, &["event_link", "eventLink", "link"]);
+        let book = dashboard_first_non_empty(&bookmaker, &["key", "title"])
+            .if_empty(book_hint.unwrap_or("unknown"));
+        let event_link =
+            dashboard_first_non_empty(&bookmaker, &["event_link", "eventLink", "link"]);
         for market in extract_array(&bookmaker, &["/markets"]) {
             let market_key = dashboard_first_non_empty(&market, &["key", "market"]);
-            let suspended = market.get("suspended").and_then(serde_json::Value::as_bool).unwrap_or(false);
+            let suspended = market
+                .get("suspended")
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(false);
             let limit_amount = extract_array(&market, &["/limits"])
                 .into_iter()
                 .filter_map(|limit| numeric_value(limit.get("amount")))
@@ -1372,6 +1472,57 @@ fn extract_market_quotes(
     quotes
 }
 
+fn build_market_selections(quotes: &[MarketQuoteResponse]) -> Vec<MarketSelectionResponse> {
+    let mut grouped = BTreeMap::<(String, String, String, String), MarketSelectionResponse>::new();
+    for quote in quotes.iter().filter(|quote| quote.decimal_price.is_some()) {
+        let key = (
+            normalize_key(&quote.event),
+            normalize_key(&quote.market_key),
+            normalize_key(&quote.selection),
+            quote
+                .point
+                .map(|value| format!("{value:.3}"))
+                .unwrap_or_default(),
+        );
+        let entry = grouped
+            .entry(key)
+            .or_insert_with(|| MarketSelectionResponse {
+                event: quote.event.clone(),
+                market_key: quote.market_key.clone(),
+                selection: quote.selection.clone(),
+                point: quote.point,
+                league: quote.league.clone(),
+                country_code: quote.country_code.clone(),
+                quotes: Vec::new(),
+            });
+        entry.quotes.push(quote.clone());
+    }
+    let mut rows = grouped.into_values().collect::<Vec<_>>();
+    rows.sort_by(|left, right| {
+        quote_books(&right.quotes)
+            .cmp(&quote_books(&left.quotes))
+            .then_with(|| {
+                best_quote_price(&right.quotes)
+                    .partial_cmp(&best_quote_price(&left.quotes))
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
+            .then_with(|| left.event.cmp(&right.event))
+    });
+    for row in &mut rows {
+        row.quotes.sort_by(|left, right| {
+            right
+                .decimal_price
+                .unwrap_or_default()
+                .partial_cmp(&left.decimal_price.unwrap_or_default())
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| left.book.cmp(&right.book))
+        });
+        row.quotes.truncate(MAX_QUOTES_PER_SELECTION);
+    }
+    rows.truncate(MAX_MARKET_SELECTIONS);
+    rows
+}
+
 #[derive(Default)]
 struct SelectionAccumulator {
     groups: BTreeMap<(String, String, String, String), MarketSelectionResponse>,
@@ -1392,20 +1543,26 @@ impl SelectionAccumulator {
             normalize_key(&quote.event),
             normalize_key(&quote.market_key),
             normalize_key(&quote.selection),
-            quote.point.map(|value| format!("{value:.3}")).unwrap_or_default(),
+            quote
+                .point
+                .map(|value| format!("{value:.3}"))
+                .unwrap_or_default(),
         );
         if !self.groups.contains_key(&key) && self.groups.len() >= MAX_MARKET_SELECTIONS {
             return;
         }
-        let entry = self.groups.entry(key).or_insert_with(|| MarketSelectionResponse {
-            event: quote.event.clone(),
-            market_key: quote.market_key.clone(),
-            selection: quote.selection.clone(),
-            point: quote.point,
-            league: quote.league.clone(),
-            country_code: quote.country_code.clone(),
-            quotes: Vec::new(),
-        });
+        let entry = self
+            .groups
+            .entry(key)
+            .or_insert_with(|| MarketSelectionResponse {
+                event: quote.event.clone(),
+                market_key: quote.market_key.clone(),
+                selection: quote.selection.clone(),
+                point: quote.point,
+                league: quote.league.clone(),
+                country_code: quote.country_code.clone(),
+                quotes: Vec::new(),
+            });
         let already_present = entry
             .quotes
             .iter()
@@ -1452,11 +1609,18 @@ fn ingest_market_quotes(
 }
 
 fn quote_books(quotes: &[MarketQuoteResponse]) -> usize {
-    quotes.iter().map(|quote| normalize_key(&quote.book)).collect::<BTreeSet<_>>().len()
+    quotes
+        .iter()
+        .map(|quote| normalize_key(&quote.book))
+        .collect::<BTreeSet<_>>()
+        .len()
 }
 
 fn best_quote_price(quotes: &[MarketQuoteResponse]) -> f64 {
-    quotes.iter().filter_map(|quote| quote.decimal_price).fold(0.0, f64::max)
+    quotes
+        .iter()
+        .filter_map(|quote| quote.decimal_price)
+        .fold(0.0, f64::max)
 }
 
 fn normalize_odds_price(price: f64) -> Option<f64> {
@@ -1514,8 +1678,10 @@ fn extract_sport_score_games(value: &serde_json::Value) -> (String, Vec<serde_js
 }
 
 fn parse_live_score_event(sport: &str, value: &serde_json::Value) -> LiveScoreEventResponse {
-    let home_team = first_non_empty_string(value.pointer("/home/team"), &["displayName", "name"]).unwrap_or_default();
-    let away_team = first_non_empty_string(value.pointer("/away/team"), &["displayName", "name"]).unwrap_or_default();
+    let home_team = first_non_empty_string(value.pointer("/home/team"), &["displayName", "name"])
+        .unwrap_or_default();
+    let away_team = first_non_empty_string(value.pointer("/away/team"), &["displayName", "name"])
+        .unwrap_or_default();
     LiveScoreEventResponse {
         sport: sport.to_string(),
         event_id: dashboard_first_non_empty(value, &["id"]),
@@ -1524,9 +1690,12 @@ fn parse_live_score_event(sport: &str, value: &serde_json::Value) -> LiveScoreEv
         away_team,
         home_score: integer_value(value.pointer("/home/score")),
         away_score: integer_value(value.pointer("/away/score")),
-        status_state: first_non_empty_string(value.pointer("/status"), &["state"]).unwrap_or_default(),
-        status_detail: first_non_empty_string(value.pointer("/status"), &["detail"]).unwrap_or_default(),
-        display_clock: first_non_empty_string(value.pointer("/status"), &["displayClock"]).unwrap_or_default(),
+        status_state: first_non_empty_string(value.pointer("/status"), &["state"])
+            .unwrap_or_default(),
+        status_detail: first_non_empty_string(value.pointer("/status"), &["detail"])
+            .unwrap_or_default(),
+        display_clock: first_non_empty_string(value.pointer("/status"), &["displayClock"])
+            .unwrap_or_default(),
         source_match_id: dashboard_first_non_empty(value, &["sourceMatchId"]),
         last_updated: dashboard_first_non_empty(value, &["lastUpdated"]),
         stats: parse_live_stats(value.pointer("/matchStats")),
@@ -1537,7 +1706,10 @@ fn parse_live_score_event(sport: &str, value: &serde_json::Value) -> LiveScoreEv
                 incident_type: dashboard_first_non_empty(&row, &["type"]),
                 team_side: dashboard_first_non_empty(&row, &["teamSide"]),
                 player_name: dashboard_first_non_empty(&row, &["playerName"]),
-                detail: dashboard_first_non_empty(&row, &["assistPlayerName", "playerOut", "detail", "description"]),
+                detail: dashboard_first_non_empty(
+                    &row,
+                    &["assistPlayerName", "playerOut", "detail", "description"],
+                ),
             })
             .collect(),
         player_ratings: extract_array(value, &["/playerStats"])

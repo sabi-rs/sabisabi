@@ -1,3 +1,4 @@
+pub mod aiprofit;
 pub mod endpoints;
 pub mod fairodds;
 pub mod models;
@@ -22,28 +23,43 @@ pub fn load_dashboard() -> Result<MarketIntelDashboard> {
 
 pub fn load_refresh_bundle() -> Result<MarketIntelRefreshBundle> {
     let oddsentry = oddsentry::load_dashboard_slice()?;
+    let aiprofit = aiprofit::load_dashboard_slice()?;
     let fairodds = fairodds::load_dashboard_slice()?;
     let oddsapi = oddsapi::load_dashboard_slice()?;
     let refreshed_at = latest_timestamp(&[
         oddsentry.health.refreshed_at.as_str(),
+        aiprofit.health.refreshed_at.as_str(),
         fairodds.health.refreshed_at.as_str(),
         oddsapi.health.refreshed_at.as_str(),
     ]);
+    let oddsentry_market_count = oddsentry.markets.len();
+    let aiprofit_market_count = aiprofit.markets.len();
+    let combined_markets = oddsentry
+        .markets
+        .into_iter()
+        .chain(aiprofit.markets)
+        .collect::<Vec<_>>();
 
     let mut dashboard = MarketIntelDashboard {
         refreshed_at: refreshed_at.clone(),
         status_line: format!(
-            "Intel ready: {} markets (oe), {} arbs, {} +EV, {} value, {} drops, {} oddsapi.",
-            oddsentry.markets.len(),
+            "Intel ready: {} oddsentry markets, {} aiprofit markets, {} arbs, {} +EV, {} value, {} drops, {} oddsapi.",
+            oddsentry_market_count,
+            aiprofit_market_count,
             oddsentry.arbitrages.len(),
             oddsentry.plus_ev.len(),
             fairodds.value.len(),
             fairodds.drops.len(),
             oddsapi.markets.len(),
         ),
-        sources: vec![oddsentry.health, fairodds.health, oddsapi.health],
+        sources: vec![
+            oddsentry.health,
+            aiprofit.health,
+            fairodds.health,
+            oddsapi.health,
+        ],
         source_policies: default_source_policies(),
-        markets: oddsentry.markets,
+        markets: combined_markets,
         arbitrages: oddsentry.arbitrages,
         plus_ev: oddsentry.plus_ev,
         drops: fairodds.drops,
@@ -64,6 +80,7 @@ pub fn load_refresh_bundle() -> Result<MarketIntelRefreshBundle> {
         endpoint_snapshots: oddsentry
             .endpoint_snapshots
             .into_iter()
+            .chain(aiprofit.endpoint_snapshots)
             .chain(fairodds.endpoint_snapshots)
             .chain(oddsapi.endpoint_snapshots)
             .collect(),
@@ -356,9 +373,19 @@ pub(crate) fn default_source_policies() -> Vec<SourcePolicy> {
             notes: String::from("Primary low-latency source when healthy and fresh."),
         },
         SourcePolicy {
-            source: DataSource::fair_odds(),
+            source: DataSource::aiprofit(),
             enabled: true,
             selection_priority: 2,
+            freshness_threshold_secs: 120,
+            reserve_requests_remaining: None,
+            notes: String::from(
+                "Authenticated oddsmatcher/freeze source for matched-betting board reconstruction.",
+            ),
+        },
+        SourcePolicy {
+            source: DataSource::fair_odds(),
+            enabled: true,
+            selection_priority: 3,
             freshness_threshold_secs: 300,
             reserve_requests_remaining: None,
             notes: String::from("Secondary value/drop source and fallback when available."),
@@ -366,7 +393,7 @@ pub(crate) fn default_source_policies() -> Vec<SourcePolicy> {
         SourcePolicy {
             source: DataSource::odds_api(),
             enabled: true,
-            selection_priority: 3,
+            selection_priority: 4,
             freshness_threshold_secs: 600,
             reserve_requests_remaining: Some(25),
             notes: String::from("Rate-limited fallback source; protect remaining quota."),
@@ -728,7 +755,7 @@ mod tests {
     #[test]
     fn dashboard_contains_all_sources() {
         let dashboard = load_dashboard().expect("market intel dashboard");
-        assert_eq!(dashboard.sources.len(), 3);
+        assert_eq!(dashboard.sources.len(), 4);
         assert!(!dashboard.markets.is_empty());
         assert!(!dashboard.arbitrages.is_empty());
         assert!(!dashboard.plus_ev.is_empty());

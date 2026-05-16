@@ -14,6 +14,7 @@ impl DataSource {
         vec![
             Self::owls(),
             Self::oddsentry(),
+            Self::aiprofit(),
             Self::odds_api(),
             Self::fair_odds(),
         ]
@@ -29,6 +30,10 @@ impl DataSource {
 
     pub fn odds_api() -> Self {
         Self::new("odds_api")
+    }
+
+    pub fn aiprofit() -> Self {
+        Self::new("aiprofit")
     }
 
     pub fn fair_odds() -> Self {
@@ -47,8 +52,9 @@ impl DataSource {
         match self.key() {
             "owls" => 0,
             "oddsentry" => 1,
-            "fair_odds" => 2,
-            "odds_api" => 3,
+            "aiprofit" => 2,
+            "fair_odds" => 3,
+            "odds_api" => 4,
             _ => 100,
         }
     }
@@ -56,6 +62,7 @@ impl DataSource {
 
 fn normalize_source_key(value: &str) -> String {
     match value.trim().to_ascii_lowercase().as_str() {
+        "aiprofit" | "ai_profit" | "ai-profit" => String::from("aiprofit"),
         "oddsapi" | "odds_api" | "the-odds-api" => String::from("odds_api"),
         "fairodds" | "fair_odds" => String::from("fair_odds"),
         "oddsentry" => String::from("oddsentry"),

@@ -14,6 +14,8 @@ pub struct SourceEndpointCatalogEntry {
 }
 
 const OWLS_DOC: &str = "https://owlsinsight.com/docs#coverage";
+const AIPROFIT_DOC: &str =
+    "reverse-engineered:/home/user/projects/sabi/aiprofit_provider_rebuild_spec.md";
 const ODDS_API_DOC: &str = "https://the-odds-api.com/liveapi/guides/v4/";
 const ODDSENTRY_DOC: &str = "reverse-engineered:/home/user/projects/sabi/data/oddsentry-live-probe-2026-04-03/report-deep.md";
 const FAIRODDS_DOC: &str =
@@ -22,6 +24,7 @@ const FAIRODDS_DOC: &str =
 pub fn all_endpoint_catalog_entries() -> Vec<SourceEndpointCatalogEntry> {
     let mut entries = Vec::new();
     entries.extend(owls_entries());
+    entries.extend(aiprofit_entries());
     entries.extend(odds_api_entries());
     entries.extend(oddsentry_entries());
     entries.extend(fairodds_entries());
@@ -364,6 +367,110 @@ fn odds_api_entries() -> Vec<SourceEndpointCatalogEntry> {
             "on_demand_history_event",
             ODDS_API_DOC,
             "Historical event-specific odds, including additional markets after 2023-05-03T05:30:00Z.",
+        ),
+    ]
+}
+
+fn aiprofit_entries() -> Vec<SourceEndpointCatalogEntry> {
+    vec![
+        entry(
+            "aiprofit",
+            "login_page",
+            "GET",
+            "/login/",
+            "rest",
+            "auth",
+            "session_bootstrap",
+            AIPROFIT_DOC,
+            "Server-rendered login page carrying the CSRF token for browser-free auth.",
+        ),
+        entry(
+            "aiprofit",
+            "session_login",
+            "POST",
+            "/login/",
+            "rest",
+            "auth",
+            "session_bootstrap",
+            AIPROFIT_DOC,
+            "Credential form post that establishes the Django session cookie.",
+        ),
+        entry(
+            "aiprofit",
+            "auth_token_bootstrap",
+            "POST",
+            "/api/auth/token/",
+            "rest",
+            "auth",
+            "session_bootstrap",
+            AIPROFIT_DOC,
+            "Bootstraps SPA bearer tokens from the authenticated session and CSRF token.",
+        ),
+        entry(
+            "aiprofit",
+            "matcher_filters",
+            "GET",
+            "/api/preferences/matcher-filters/{matcherSlug}/",
+            "rest",
+            "preferences",
+            "user_scope",
+            AIPROFIT_DOC,
+            "Saved oddsmatcher filter state, including bookmaker lists and score caps.",
+        ),
+        entry(
+            "aiprofit",
+            "events_current",
+            "GET",
+            "/odds-gateway/events/current",
+            "rest",
+            "events",
+            "auto_refresh_gateway",
+            AIPROFIT_DOC,
+            "Current event catalog used to seed oddsmatcher aggregate requests.",
+        ),
+        entry(
+            "aiprofit",
+            "aggregates",
+            "POST",
+            "/odds-gateway/aggregates",
+            "rest",
+            "odds",
+            "auto_refresh_gateway",
+            AIPROFIT_DOC,
+            "Oddsmatcher aggregate rows keyed by aggregation type, contracts, event, and score fields.",
+        ),
+        entry(
+            "aiprofit",
+            "freeze_legs",
+            "GET",
+            "/tools/api/freeze-legs/?hedge-types={hedgeTypes}",
+            "rest",
+            "odds",
+            "auto_refresh_tool",
+            AIPROFIT_DOC,
+            "Freeze-leg board with back odds, hedge plan, unit retention, and settlement state.",
+        ),
+        entry(
+            "aiprofit",
+            "tier_policies",
+            "GET",
+            "/api/entitlements/tier-policies/",
+            "rest",
+            "entitlements",
+            "on_demand_user",
+            AIPROFIT_DOC,
+            "Tier-policy response used by the SPA to gate matcher caps and rate limits.",
+        ),
+        entry(
+            "aiprofit",
+            "stable_config_public",
+            "GET",
+            "/api/stable-config/public/",
+            "rest",
+            "config",
+            "on_demand_public",
+            AIPROFIT_DOC,
+            "Public stable configuration surface consumed by the authenticated app shell.",
         ),
     ]
 }

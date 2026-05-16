@@ -182,7 +182,7 @@ async fn postgres_path_persists_market_intel_refresh_for_query() {
     let body = response.into_body().collect().await.unwrap().to_bytes();
     let json: Value = serde_json::from_slice(&body).unwrap();
 
-    assert_eq!(json["sources"].as_array().unwrap().len(), 3);
+    assert_eq!(json["sources"].as_array().unwrap().len(), 4);
     assert!(!json["markets"].as_array().unwrap().is_empty());
     assert!(!json["arbitrages"].as_array().unwrap().is_empty());
     assert!(!json["plus_ev"].as_array().unwrap().is_empty());
